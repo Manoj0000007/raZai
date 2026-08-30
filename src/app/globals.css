@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+/*
+ * RaZAI theme tokens.
+ *
+ * Base is white and black. Colour appears in exactly three places and nowhere
+ * else, because if everything is coloured nothing is:
+ *
+ *   ok      a payment succeeded, an item is in stock
+ *   warn    held for human approval — not a failure, a pause
+ *   deny    refused, and the chain broken
+ *
+ * Nothing outside this file hardcodes a colour.
+ */
+
+@theme {
+  /* --- surfaces and text ------------------------------------------------ */
+  --color-ground: #ffffff;
+  --color-surface: #ffffff;
+  --color-raise: #fafafa;
+  --color-line: #e6e6e6;
+  --color-line-strong: #0b0b0b;
+  --color-ink: #0b0b0b;
+  --color-muted: #4f4f4f;
+  --color-faint: #8c8c8c;
+
+  /* --- the three states ------------------------------------------------- */
+  --color-ok: #14713d;
+  --color-ok-bg: #eef7f1;
+  --color-ok-line: #b7ddc6;
+
+  --color-warn: #8a5a00;
+  --color-warn-bg: #fdf5e6;
+  --color-warn-line: #e6cf9e;
+
+  --color-deny: #b3261e;
+  --color-deny-bg: #fceeed;
+  --color-deny-line: #e8bab6;
+
+  /* A passing policy check is unremarkable, so it stays grey. */
+  --color-allow: #6f6f6f;
+  --color-allow-bg: #ffffff;
+  --color-allow-line: #0b0b0b;
+
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Element resets go in @layer base, NOT unlayered.
+ *
+ * Tailwind v4 puts its utilities in a cascade layer, and unlayered CSS beats
+ * layered CSS regardless of specificity. An unlayered `button { color: inherit }`
+ * therefore silently overrode every `text-*` utility on every button — the
+ * selected interval button rendered black text on a black background and looked
+ * like an empty box. Specificity was not the problem; layer order was.
+ */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+/* Machine output is monospaced; human writing is not. One rule, consistently
+   applied, teaches the reader the whole system without a legend. */
+.machine {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keyboard users get the same affordance as mouse users. Removing this is the
+   single most common accessibility regression in a hand-rolled design. */
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* --- the two buttons this site has ------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-ink);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+.btn:hover:not(:disabled) {
+  opacity: 0.82;
+}
+.btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.btn-quiet {
+  background: transparent;
+  color: var(--color-ink);
+  border-color: var(--color-line-strong);
+}
+.btn-quiet:hover:not(:disabled) {
+  background: var(--color-raise);
+  opacity: 1;
+}
+
+.btn-small {
+  padding: 8px 14px;
+  font-size: 13px;
+}
