@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# builds
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# SECRETS — never commit these.
+# If a key ever lands in git history, deleting the line does NOT undo it.
+# Rotate the key in the Razorpay / Supabase dashboard instead.
+.env
+.env.*
+!.env.example
+
+# local
+.DS_Store
+*.pem
+npm-debug.log*
+.vercel
+coverage/
+
+# local demo state (ledger file + generated signing key)
+.razai/
