@@ -30,30 +30,69 @@ of the first half (a machine-readable storefront) to prove it end to end.
 
 ## Status
 
-Day 0 of a 7-day build. Working today:
+Day 1 of a 7-day build. The whole loop runs end to end with **no configuration
+at all** — `npm install && npm run dev`, then walk the buttons top to bottom.
+See `WALKTHROUGH.md` for what each one does.
 
 | | |
 |---|---|
+| `/` | the storefront — a real shop a human can use |
+| `/product/{sku}` | product page, with what the policy engine says about that item |
+| `/cart` | cart with quantities and a live policy read-out |
+| `/console` | the developer console: walk the agent flow button by button |
 | `GET /.well-known/agentic-commerce.json` | the document an AI buyer reads first |
+| `GET /.well-known/jwks.json` | public key, so anyone can verify a mandate offline |
+| `GET /api/feed` | the machine-readable storefront |
+| `POST /api/mandate/intent` | the human signs an intent mandate |
+| `POST /api/checkout` | build a cart; server prices it and signs a cart mandate |
+| `POST /api/checkout/{id}/upsell` | merchant agent proposes one bounded add-on |
+| `POST /api/checkout/{id}/complete` | idempotency → policy → gateway → ledger |
+| `POST /api/checkout/{id}/cancel` | revoke the cart mandate |
+| `GET /api/ledger` | the audit trail plus a live chain verification |
+| `POST /api/assistant/plan` | a sentence in, a validated standing-order proposal out |
+| `POST /api/agent/standing-order` | create one; a server-side scheduler then runs it unattended |
+| `POST /api/shop/checkout` | human checkout — server prices the basket, creates the order |
+| `POST /api/shop/confirm` | verifies Razorpay's payment signature server-side |
+| `POST /api/shop/fail` | records a payment that did not succeed |
 | `POST /api/webhooks/razorpay` | raw-body HMAC verification, 401 on bad signature |
-| `append_ledger_event()` | race-safe, hash-chained ledger append |
+| `npm run smoke` | drives the whole walkthrough over HTTP — 28 assertions |
 | `npm run verify-chain` | walks the chain and proves it is intact |
 | `npm run test:ledger` | 11 tests covering tamper, delete, reorder and re-link |
 
-Not built yet: catalog, cart, mandate signing, policy engine, the agents, the UI.
+Seven policy rules run on every completion: `MANDATE_VALID`,
+`CATEGORY_ALLOWLIST`, `MAX_TXN_AMOUNT`, `MANDATE_CAP`, `DAILY_VELOCITY`,
+`PRICE_DRIFT`, `STEP_UP_REQUIRED`.
 
----
+Not built yet: an LLM-driven buyer agent (the current one is a deterministic
+planner, and the README says so rather than calling it AI), campaign
+orchestration, the Supabase-backed store behind the same interface.
 
 ## Setup
 
 ```bash
 npm install
-cp .env.example .env.local     # fill it in; never commit it
-npm run test:ledger            # passes with no database
-npm run dev
+npm run dev                    # http://localhost:3000 — no config needed
 ```
 
-Then apply `supabase/migrations/001_init.sql` in the Supabase SQL editor.
+That is the whole setup. State goes to a gitignored `.razai/` folder and the
+mandate signing key is generated on first run.
+
+To check it works, with the app running, in a second terminal:
+
+```bash
+npm run smoke                  # 22 assertions across the whole flow
+npm run test:ledger            # 11 unit tests, no server needed
+npm run verify-chain           # walks the chain, exit 0 intact / 1 broken
+```
+
+**Optional — real Razorpay test mode.** `cp .env.example .env.local`, fill in
+`RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`, and order creation becomes a real
+test-mode API call instead of the simulated gateway. Every order reports which
+one it used.
+
+**Optional — Postgres instead of the local file.** Apply
+`supabase/migrations/001_init.sql` in the Supabase SQL editor and set
+`SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`.
 
 **Razorpay webhook.** Dashboard → Settings → Webhooks → add
 `https://<your-deploy>/api/webhooks/razorpay`, set a secret, and put that secret
