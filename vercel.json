@@ -1,10 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-
-  "//framework": "Pinned here rather than left to the dashboard. This project was first imported when the repository contained only a README — no package.json — so Vercel detected 'Other', set the output directory to 'public', and kept that setting. Every later build then failed with 'No Output Directory named public found' even though the app builds fine. Declaring the framework in the repo makes the build independent of a setting nobody remembers changing.",
   "framework": "nextjs",
-
-  "//crons": "Once a day, because this is a Hobby plan and more frequent schedules are not available on it. The agent does NOT depend on this: /api/agent/tick is also called by the console on every poll, which is what actually advances a standing order while somebody is watching. On a plan with minute-level crons, change this to '* * * * *' and the agent runs with no browser open at all.",
   "crons": [
     {
       "path": "/api/agent/tick",
