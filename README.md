@@ -91,8 +91,22 @@ test-mode API call instead of the simulated gateway. Every order reports which
 one it used.
 
 **Optional — Postgres instead of the local file.** Apply
-`supabase/migrations/001_init.sql` in the Supabase SQL editor and set
-`SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`.
+`supabase/migrations/001_init.sql` **and `002_lock_everything_down.sql`** in the
+Supabase SQL editor, then set `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`.
+
+002 is not optional. 001 leaves every table with row level security disabled,
+which means the publishable key — public by design, shipped in browser code —
+can read and write all of them, the ledger included. 002 enables RLS with no
+policies, so nothing is readable by an unauthenticated client, and the app
+reaches the data through the service role key, which bypasses RLS.
+
+Check your own project with:
+
+```sql
+select tablename, rowsecurity from pg_tables where schemaname = 'public';
+```
+
+Every row must say `true`.
 
 **Razorpay webhook.** Dashboard → Settings → Webhooks → add
 `https://<your-deploy>/api/webhooks/razorpay`, set a secret, and put that secret
