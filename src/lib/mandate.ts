@@ -34,7 +34,13 @@ import {
   type CryptoKey,
 } from "jose";
 
-const KEY_FILE = join(process.cwd(), ".razai", "signing-key.json");
+// Same read-only-filesystem constraint as the store. On Vercel the generated
+// key lands in /tmp, which means a cold start produces a NEW keypair and
+// mandates signed before it stop verifying. For a demo that is survivable; for
+// anything real, set MANDATE_PRIVATE_KEY in the environment so the key is
+// stable across instances. The env path is checked first, above.
+const KEY_DIR = process.env.VERCEL ? "/tmp/razai" : join(process.cwd(), ".razai");
+const KEY_FILE = join(KEY_DIR, "signing-key.json");
 const ALG = "ES256";
 export const KEY_ID = "razai-mandate-1";
 
@@ -74,8 +80,14 @@ async function keys(): Promise<KeyPairJwk> {
   const privateJwk = await exportJWK(privateKey);
   const publicJwk = await exportJWK(publicKey);
   cached = { privateJwk, publicJwk };
-  mkdirSync(join(process.cwd(), ".razai"), { recursive: true });
-  writeFileSync(KEY_FILE, JSON.stringify(cached, null, 2), "utf8");
+  try {
+    mkdirSync(KEY_DIR, { recursive: true });
+    writeFileSync(KEY_FILE, JSON.stringify(cached, null, 2), "utf8");
+  } catch (err) {
+    // Cannot cache the key. Signing still works for this process; mandates just
+    // will not verify after a restart. Better than refusing to start.
+    console.error("[mandate] could not cache the signing key:", err);
+  }
   return cached;
 }
 

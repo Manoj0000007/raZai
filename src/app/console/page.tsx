@@ -102,8 +102,18 @@ export default function Console() {
   const [startNow, setStartNow] = useState(true);
 
   const refresh = useCallback(async () => {
+    // Poke the scheduler as well as reading it.
+    //
+    // On a long-lived server the in-process interval does this by itself and
+    // this call is a harmless no-op. On serverless there is no interval — a
+    // function only exists for the length of one request — so without this the
+    // agent would never advance while someone was watching it, which is the one
+    // moment a demo cannot afford to look dead.
+    //
+    // Safe to call concurrently with the cron: runOnce() holds a per-order
+    // in-flight lock.
     const [agent, led] = await Promise.all([
-      call("/api/agent/standing-order"),
+      call("/api/agent/tick", {}).then(() => call("/api/agent/standing-order")),
       call("/api/ledger"),
     ]);
     setOrders(agent.standing_orders ?? []);

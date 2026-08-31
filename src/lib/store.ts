@@ -31,7 +31,27 @@ import {
   type VerifyResult,
 } from "./ledger";
 
-const DATA_DIR = join(process.cwd(), ".razai");
+/**
+ * Where state lives.
+ *
+ * On a normal server: `.razai/` beside the project, gitignored, survives
+ * restarts.
+ *
+ * On Vercel: `/tmp`. A serverless function's filesystem is READ-ONLY except for
+ * /tmp, so writing beside the project throws EROFS and every single API call
+ * returns 500 — the site does not degrade, it dies. This is not a subtle
+ * difference and it is worth stating loudly:
+ *
+ *   /tmp is per-instance and temporary. Two concurrent instances have two
+ *   different ledgers, and a cold start begins with an empty one.
+ *
+ * That is fine for a demo and NOT fine for a payment system, which is exactly
+ * why supabase/migrations exists and why every API response reports its backend.
+ * Step 7 moves this to Postgres; until then the deployment tells the truth
+ * about what it is.
+ */
+const ON_VERCEL = Boolean(process.env.VERCEL);
+const DATA_DIR = ON_VERCEL ? "/tmp/razai" : join(process.cwd(), ".razai");
 const DATA_FILE = join(DATA_DIR, "state.json");
 
 export type MandateKind = "intent" | "cart" | "payment";
@@ -159,10 +179,17 @@ function load(): State {
 }
 
 function save(state: State): void {
-  mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${DATA_FILE}.tmp`;
-  writeFileSync(tmp, JSON.stringify(state, null, 2), "utf8");
-  renameSync(tmp, DATA_FILE); // atomic on the same filesystem
+  try {
+    mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = `${DATA_FILE}.tmp`;
+    writeFileSync(tmp, JSON.stringify(state, null, 2), "utf8");
+    renameSync(tmp, DATA_FILE); // atomic on the same filesystem
+  } catch (err) {
+    // A read-only filesystem is a deployment mistake, not a user error. Log it
+    // loudly and keep serving reads rather than 500-ing every request — a demo
+    // that shows a stale ledger is more diagnosable than one that shows nothing.
+    console.error("[store] could not persist state:", err);
+  }
 }
 
 /**
@@ -180,7 +207,12 @@ function serialised<T>(fn: () => T): Promise<T> {
   return next;
 }
 
-export const BACKEND = "local-file" as const;
+export const BACKEND = ON_VERCEL ? ("ephemeral-tmp" as const) : ("local-file" as const);
+
+/** Shown in the UI so nobody mistakes a demo deployment for durable storage. */
+export const STORAGE_NOTE = ON_VERCEL
+  ? "Serverless /tmp — per-instance and cleared on a cold start. Postgres is the durable path."
+  : "Local JSON file beside the project.";
 
 // --- ledger ----------------------------------------------------------------
 
